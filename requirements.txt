@@ -1,0 +1,9 @@
+aiosqlite
+asyncpg
+psycopg
+sqlalchemy[asyncio]
+uvicorn[standard]
+python-jose[cryptography]
+bcrypt
+fastapi
+python-multipart
