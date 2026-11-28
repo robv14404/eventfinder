@@ -67,13 +67,13 @@ async def logout():
 async def load_events(access_token=Cookie(), db:AsyncSession=Depends(get_db), audience=Query(None),title=Query(None),ending=Query(None)):
     user=await get_by_token(access_token)
     query=dict()
-    if audience: query.update({'audience':f'%{audience}%'})
-    if title: query.update({'tl':f'%{title}%'})
+    if audience: query.update({'audience':f'%{audience.upper()}%'})
+    if title: query.update({'tl':f'%{title.upper()}%'})
     if ending: query.update({'ending':datetime.strptime(ending, "%Y-%m-%d")})
     result=(await db.execute(text(f'''
     select id, title, info, user_id
     from events
-    where quantity<max_participants and ends_at>CURRENT_TIMESTAMP {'and main_participants LIKE :audience ' if audience.upper() else ''}{'and title LIKE :tl ' if title.upper() else ''}{'and ends_at<:ending ' if ending.upper() else ''}
+    where quantity<max_participants and ends_at>CURRENT_TIMESTAMP {'and main_participants LIKE :audience ' if audience else ''}{'and title LIKE :tl ' if title else ''}{'and ends_at<:ending ' if ending else ''}
     ORDER BY ends_at desc
     '''), query)).all()
     events=[]
