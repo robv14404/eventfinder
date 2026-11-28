@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Объявление</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #1f2937;
+      background: #f3f4f6;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px max(24px, calc((100% - 1100px) / 2));
+      background: #fff;
+    }
+
+    header h1 { margin: 0; font-size: 22px; }
+
+    a { color: #dc2626; text-decoration: none; }
+
+    main {
+      width: min(1100px, calc(100% - 32px));
+      margin: 32px auto;
+    }
+
+    .search-panel, .event-card {
+      padding: 22px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 4px 14px #0000000a;
+    }
+
+    .search-panel {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) auto;
+      gap: 14px;
+      align-items: end;
+      margin-bottom: 32px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input, button {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      color: white;
+      background: #2563eb;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1d4ed8; }
+
+    h2 { margin: 0 0 18px; }
+
+    .events {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+    }
+
+    .event-card h3 { margin: 0 0 10px; }
+
+    .event-card p { line-height: 1.5; }
+
+    .event-info, .empty, .error {
+      color: #4b5563;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .event-card button { margin-top: 10px; }
+
+    @media (max-width: 700px) {
+      .search-panel { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <p id="status">Загрузка объявления…</p>
+  <main id="content" hidden></main>
+
+  <script>
+    async function fetchWithAuth(url, options = {}) {
+      const response = await fetch(url, options);
+
+      if (response.status === 401 || response.status === 422) {
+        window.location.href = "/";
+        return null;
+      }
+
+      return response;
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[char]);
+    }
+
+    async function loadAd() {
+      const content = document.getElementById("content");
+      const status = document.getElementById("status");
+      const id = window.location.pathname.split("/").pop();
+
+      if (!id) {
+        status.textContent = "Не указан ID объявления.";
+        return;
+      }
+
+      try {
+        const response = await fetchWithAuth(
+          `/show/${encodeURIComponent(id)}`,
+          {
+            method: "POST",
+            headers: {
+              "Accept": "application/json",
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ id })
+          }
+        );
+
+        if (!response) return;
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.detail || "Не удалось загрузить объявление");
+        }
+
+        content.innerHTML = `
+          <h1>${escapeHTML(data.title || "")}</h1>
+          <p>${escapeHTML(data.description || "")}</p>
+          <h2>Контакты: ${data.contact}</h2>
+          <h3>Тип: ${data.type}</h3>
+          <h3>Целевая аудитория: ${data.main}</h3>
+          <h3>Кол-во участников: ${data.quantity}</h3>
+          <h3>Максимальное кол-во участников: ${data.max}</h3>
+          <h2>Заканчивается в: ${data.ends_at}</h2>
+          <p></p>
+          <hr>
+          <p></p>
+          <button onclick="reserve(${id})">Записаться</button>
+        `;
+
+        status.hidden = true;
+        content.hidden = false;
+      } catch (error) {
+        console.error("Ошибка загрузки объявления:", error);
+        status.textContent =
+          "Не удалось загрузить объявление: " + error.message;
+      }
+    }
+
+    async function reserve(id) {
+      const response = await fetch(`/reserve/${id}`, {method:'POST'});
+
+      if (response.ok){
+        alert('Вы записаны!');
+      } else{
+        alert('Произошла ошибка! Попробуйте позже');
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", loadAd);
+  </script>
+</body>
+</html>

@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Мероприятия</title>
+  <style>
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      color: #1f2937;
+      background: #f3f4f6;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 18px max(24px, calc((100% - 1100px) / 2));
+      background: #fff;
+    }
+
+    header h1 { margin: 0; font-size: 22px; }
+
+    a { color: #dc2626; text-decoration: none; }
+
+    main {
+      width: min(1100px, calc(100% - 32px));
+      margin: 32px auto;
+    }
+
+    .search-panel, .event-card {
+      padding: 22px;
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 4px 14px #0000000a;
+    }
+
+    .search-panel {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr) auto;
+      gap: 14px;
+      align-items: end;
+      margin-bottom: 32px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 7px;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    input, button {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 7px;
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      color: white;
+      background: #2563eb;
+      cursor: pointer;
+    }
+
+    button:hover { background: #1d4ed8; }
+
+    h2 { margin: 0 0 18px; }
+
+    .events {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .event-card h3 { margin: 0 0 10px; }
+
+    .event-card p { line-height: 1.5; }
+
+    .event-info, .empty, .error {
+      color: #4b5563;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .event-card button { margin-top: 10px; }
+
+    @media (max-width: 700px) {
+      .search-panel { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Мероприятия</h1>
+    <a href="/create">Создать мероприятие</a>
+    <a href="/profile">Мои мероприятия</a>
+    <a href="/logout">Выйти из аккаунта</a>
+  </header>
+
+  <main>
+    <form class="search-panel" id="search-form">
+      <div>
+        <label for="audience">Целевая аудитория</label>
+        <input id="audience" name="audience" type="text"
+               placeholder="Например, студенты">
+      </div>
+
+      <div>
+        <label for="title">Название</label>
+        <input id="title" name="title" type="search"
+               placeholder="Название мероприятия">
+      </div>
+
+      <div>
+        <label for="ending">Когда заканчивается</label>
+        <input id="ending" name="ending" type="date">
+      </div>
+
+      <button type="submit">Найти</button>
+    </form>
+
+    <section>
+      <h2>Все мероприятия</h2>
+      <div class="events" id="events">
+        <div class="empty">Загрузка мероприятий...</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+
+    async function fetchWithAuth(url, options = {}) {
+        let response = await fetch(url, options);
+        if (response.status === 401 || response.status === 422) {
+            response1=await fetch(url, options)
+            if (response1.status ===401 || response1.status ===422){
+              window.location.href='/'
+            }
+            return
+        }
+        return response;
+    }
+
+    async function loadEvents(filters = {}) {
+      const container = document.getElementById('events');
+      container.innerHTML = '<div class="empty">Загрузка мероприятий...</div>';
+
+      try {
+        const params = new URLSearchParams();
+
+        if (filters.audience) params.set('audience',filters.audience.trim());
+        if (filters.title) params.set('title', filters.title);
+        if (filters.ending) params.set('ending', filters.ending);
+
+        const response = await fetch(`/events?${params.toString()}`, {
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error(`Ошибка загрузки: ${response.status}`);
+        }
+
+        const data = await response.json();
+        container.innerHTML = '';
+
+        if (!data.events || data.events.length === 0) {
+          container.innerHTML = '<div class="empty">Мероприятий пока нет</div>';
+          return;
+        }
+
+        data.events.forEach(event => {
+          const card = document.createElement('article');
+          card.className = 'event-card';
+
+          card.innerHTML = `
+            <h3>${escapeHTML(event.title)}</h3>
+            <p>${escapeHTML(event.description || '')}</p>
+            <div class="event-info">
+              ${event.owner ? `<button onclick="deleteEvent(${event.id})">Удалить</button>` : ''}
+              <a href="/event/${event.id}">Подробнее</a>
+            </div>
+            <hr>
+          `;
+
+          container.appendChild(card);
+        });
+      } catch (error) {
+        container.innerHTML =
+          '<div class="error">Не удалось загрузить мероприятия. Попробуйте обновить страницу.</div>';
+        console.error(error);
+      }
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+      }[char]));
+    }
+
+    document.getElementById('search-form').addEventListener('submit', event => {
+      event.preventDefault();
+
+      const formData = new FormData(event.currentTarget);
+      loadEvents({
+        audience: formData.get('audience').trim(),
+        title: formData.get('title').trim(),
+        ending: formData.get('ending')
+      });
+    });
+
+    async function deleteEvent(id) {
+      response=await fetch(`/delete/${id}`, {method:'DELETE'})
+      if (response.ok){
+        alert('Успешно!');
+        loadEvents();
+      } else{
+        alert('Произошла ошибка!')
+      }
+    }
+
+    loadEvents();
+  </script>
+</body>
+</html>
