@@ -86,7 +86,7 @@ async def create_event(access_token=Cookie(), db:AsyncSession=Depends(get_db), t
     user=await get_by_token(access_token)
     date = datetime.fromisoformat(ends_at)
     if date<datetime.now(): raise HTTPException(400,'Дата должна быть позже прошлой!')
-    target=Event(user_id=user.id, ends_at=date, title=title.upper(), info=info, main_participants=main_participants, type=type.upper(), max_participants=int(max_participants), contact=contact)
+    target=Event(user_id=user.id, ends_at=date, title=title.upper(), info=info, main_participants=main_participants.upper(), type=type.upper(), max_participants=int(max_participants), contact=contact)
     db.add(target)
     await db.commit()
     return RedirectResponse('/mainpage',status_code=303)
